@@ -281,7 +281,16 @@
   function drawTasks() {
     const open = sortedTasks(state.tasks.filter(task => !task.done));
     const done = sortedTasks(state.tasks.filter(task => task.done));
-    const visible = currentFilter === 'open' ? open : currentFilter === 'done' ? done : sortedTasks(state.tasks);
+    const statusTasks = currentFilter === 'open' ? open : currentFilter === 'done' ? done : state.tasks;
+    const searchQuery = ($('#work-search')?.value || '').trim().toLocaleLowerCase();
+    const subjectFilter = $('#subject-filter')?.value || 'all';
+    const hasExtraFilter = Boolean(searchQuery) || subjectFilter !== 'all';
+    const visible = sortedTasks(statusTasks.filter(task => {
+      const matchesSubject = subjectFilter === 'all' || task.subject === subjectFilter;
+      const searchableText = [task.title, task.subject, task.notes]
+        .map(value => String(value || '').toLocaleLowerCase()).join(' ');
+      return matchesSubject && (!searchQuery || searchableText.includes(searchQuery));
+    }));
     $('#nav-count').textContent = String(open.length);
     $('#work-count').textContent = String(open.length);
     $('#filter-all').textContent = String(state.tasks.length);
@@ -294,7 +303,11 @@
     fullWork.replaceChildren();
     if (visible.length) visible.forEach(task => fullWork.append(taskElement(task)));
     else if (!state.tasks.length) fullWork.append(makeEmpty('Your schoolwork will show up here.', 'Add an assignment or a project to give it a home.'));
-    else fullWork.append(makeEmpty(currentFilter === 'done' ? 'No finished work just yet.' : 'No tasks in this view.', currentFilter === 'done' ? 'When you finish something, mark it done with the circle.' : 'Everything on your list is finished. Nice work!', false));
+    else {
+      const emptyTitle = hasExtraFilter ? 'No matching schoolwork.' : currentFilter === 'done' ? 'No finished work just yet.' : 'No tasks in this view.';
+      const emptyDetail = hasExtraFilter ? 'Try another word or choose All subjects to see more.' : currentFilter === 'done' ? 'When you finish something, mark it done with the circle.' : 'Everything on your list is finished. Nice work!';
+      fullWork.append(makeEmpty(emptyTitle, emptyDetail, false));
+    }
     drawWeek();
   }
   function drawFlashcards() {
@@ -772,6 +785,8 @@
     currentFilter = button.dataset.filter;
     $$('.filter-pill').forEach(pill => pill.classList.toggle('active', pill === button)); drawTasks();
   }));
+  $('#work-search').addEventListener('input', drawTasks);
+  $('#subject-filter').addEventListener('change', drawTasks);
   $('#sort-select').addEventListener('change', event => { sortMode = event.target.value; drawTasks(); });
   $('#flashcard-form').addEventListener('submit', event => {
     event.preventDefault();
